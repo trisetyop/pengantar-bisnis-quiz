@@ -2,7 +2,7 @@
 
 KuisBisnis is a single-page web application designed for multiple-choice quizzes on the Introduction to Business course. It runs entirely on the frontend using React, with all data and user progress stored locally in the browser via IndexedDB (no server-side persistence required). The app provides a polished, responsive quiz experience with autosave functionality, progress tracking, and result summaries.
 
-[cloudflarebutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/trisetyop/pengantar-bisnis-quiz)
 
 ## Features
 
@@ -131,7 +131,7 @@ Deploy to Cloudflare Pages or Workers for global, edge-cached performance. The a
 
 For custom domains or environment variables, edit `wrangler.toml` (e.g., add bindings).
 
-[cloudflarebutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/trisetyop/pengantar-bisnis-quiz)
 
 ## Contributing
 
