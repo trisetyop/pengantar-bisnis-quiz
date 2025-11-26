@@ -1,13 +1,13 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import type { Question } from '@shared/types';
 interface QuizCardProps {
-  question: Question;
+  question?: Question;
   questionNumber: number;
   totalQuestions: number;
   selectedOption: string | null;
@@ -20,6 +20,41 @@ const difficultyColorMap = {
   Medium: 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/50 dark:text-yellow-300 dark:border-yellow-800',
   Hard: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-900/50 dark:text-red-300 dark:border-red-800',
 };
+const drawParticles = (canvas: HTMLCanvasElement) => {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const particles: { x: number; y: number; size: number; speedX: number; speedY: number; color: string }[] = [];
+  const colors = ['#F38020', '#E55A1B', '#ff6b35', '#f093fb'];
+  for (let i = 0; i < 20; i++) {
+    particles.push({
+      x: canvas.width / 2,
+      y: canvas.height / 2,
+      size: Math.random() * 5 + 2,
+      speedX: Math.random() * 3 - 1.5,
+      speedY: Math.random() * 3 - 1.5,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    });
+  }
+  let frame = 0;
+  function animate() {
+    if (frame > 60) return;
+    ctx!.clearRect(0, 0, canvas.width, canvas.height);
+    particles.forEach((p, index) => {
+      p.x += p.speedX;
+      p.y += p.speedY;
+      p.size *= 0.97;
+      if (p.size > 0.2) {
+        ctx!.fillStyle = p.color;
+        ctx!.beginPath();
+        ctx!.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx!.fill();
+      }
+    });
+    frame++;
+    requestAnimationFrame(animate);
+  }
+  animate();
+};
 export function QuizCard({
   question,
   questionNumber,
@@ -29,6 +64,28 @@ export function QuizCard({
   isReviewMode,
   explanation,
 }: QuizCardProps) {
+  const confettiCanvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (isReviewMode && selectedOption === question?.answer && confettiCanvasRef.current) {
+      drawParticles(confettiCanvasRef.current);
+    }
+  }, [isReviewMode, selectedOption, question]);
+  if (!question) {
+    return (
+      <Card className="w-full shadow-soft rounded-2xl border">
+        <CardHeader>
+          <Skeleton className="h-6 w-1/3 mb-4" />
+          <Skeleton className="h-10 w-full" />
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-14 w-full" />
+        </CardContent>
+      </Card>
+    );
+  }
   return (
     <motion.div
       key={question.id}
@@ -38,10 +95,10 @@ export function QuizCard({
       transition={{ duration: 0.3 }}
       className="w-full"
     >
-      <Card className="w-full shadow-soft hover:shadow-glow transition-shadow duration-300 rounded-2xl border">
+      <Card className="w-full shadow-soft hover:shadow-glow transition-shadow duration-300 rounded-2xl border overflow-hidden">
         <CardHeader>
           <div className="flex justify-between items-center mb-4">
-            <p className="text-sm font-medium text-quiz-primary">
+            <p className="text-sm font-medium text-muted-foreground">
               Pertanyaan {questionNumber} dari {totalQuestions}
             </p>
             <Badge variant="outline" className={cn("font-semibold", difficultyColorMap[question.difficulty])}>
@@ -53,28 +110,33 @@ export function QuizCard({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-col space-y-3">
+          <div role="radiogroup" className="flex flex-col space-y-3 relative">
+            <canvas ref={confettiCanvasRef} className="absolute inset-0 pointer-events-none" width="500" height="300" />
             {question.options.map((option, index) => {
               const isSelected = selectedOption === option;
               const isCorrect = isReviewMode && option === question.answer;
               const isIncorrect = isReviewMode && isSelected && option !== question.answer;
               return (
-                <Button
+                <motion.button
                   key={index}
-                  variant={isSelected && !isReviewMode ? 'default' : 'outline'}
+                  variants={{ hover: { scale: 1.02, transition: { duration: 0.2 } } }}
+                  whileHover={!isReviewMode ? 'hover' : undefined}
+                  role="radio"
+                  aria-checked={isSelected}
                   className={cn(
-                    'h-auto min-h-[56px] w-full justify-start p-4 text-left whitespace-normal transition-all duration-200 text-base',
-                    isReviewMode && 'cursor-default',
-                    isCorrect && 'bg-green-100 border-green-500 text-green-900 hover:bg-green-200 dark:bg-green-900/50 dark:border-green-700 dark:text-green-200 dark:hover:bg-green-900/60',
-                    isIncorrect && 'bg-red-100 border-red-500 text-red-900 hover:bg-red-200 dark:bg-red-900/50 dark:border-red-700 dark:text-red-200 dark:hover:bg-red-900/60',
-                    !isSelected && !isReviewMode && 'hover:bg-accent hover:text-accent-foreground'
+                    'relative h-auto min-h-[56px] w-full justify-start p-4 text-left whitespace-normal transition-all duration-200 text-base rounded-lg border-2',
+                    'flex items-center',
+                    isReviewMode ? 'cursor-default' : 'cursor-pointer',
+                    isSelected && !isReviewMode && 'border-quiz-primary bg-quiz-primary/10',
+                    !isSelected && !isReviewMode && 'border-border bg-transparent hover:bg-accent hover:text-accent-foreground',
+                    isCorrect && 'border-green-500 bg-green-100 text-green-900 dark:bg-green-900/50 dark:border-green-700 dark:text-green-200',
+                    isIncorrect && 'border-red-500 bg-red-100 text-red-900 dark:bg-red-900/50 dark:border-red-700 dark:text-red-200'
                   )}
                   onClick={() => !isReviewMode && onSelectOption(option)}
-                  aria-pressed={isSelected}
                 >
                   <span className="mr-4 font-bold text-quiz-primary">{String.fromCharCode(65 + index)}.</span>
                   <span>{option}</span>
-                </Button>
+                </motion.button>
               );
             })}
           </div>

@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Loader2, BookOpen, Sparkles, Settings, History } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, BookOpen, Sparkles, Settings, History } from 'lucide-react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -43,11 +43,17 @@ export function HomePage() {
       try {
         const savedProgress = await db.getProgress();
         if (savedProgress) {
-          setCurrentIndex(savedProgress.currentIndex);
-          setSelectedAnswers(savedProgress.selectedAnswers);
-          setStartTime(savedProgress.startTime);
-          setGameState('playing');
-          toast.info('Kuis dilanjutkan!', { description: 'Progres Anda sebelumnya telah dimuat.' });
+          const answerKeys = Object.keys(savedProgress.selectedAnswers).map(Number);
+          if (answerKeys.some(key => key >= allQuizQuestions.length)) {
+            await db.clearProgress();
+            toast.warning('Progres tidak valid.', { description: 'Progres kuis sebelumnya tidak cocok dengan soal saat ini dan telah dihapus.' });
+          } else {
+            setCurrentIndex(savedProgress.currentIndex);
+            setSelectedAnswers(savedProgress.selectedAnswers);
+            setStartTime(savedProgress.startTime);
+            setGameState('playing');
+            toast.info('Kuis dilanjutkan!', { description: 'Progres Anda sebelumnya telah dimuat.' });
+          }
         }
       } catch (error) {
         console.error("Failed to load progress from IndexedDB", error);
@@ -148,7 +154,7 @@ export function HomePage() {
   const renderContent = () => {
     if (isLoading) {
       return (
-        <div className="w-full max-w-2xl space-y-8">
+        <div className="w-full max-w-2xl 2xl:max-w-4xl space-y-8">
           <Skeleton className="h-8 w-3/4" />
           <Skeleton className="h-12 w-full" />
           <div className="space-y-4">
@@ -160,10 +166,10 @@ export function HomePage() {
         </div>
       );
     }
-    switch (gameState) {
-      case 'idle':
-        return (
-          <div className="text-center space-y-8 relative z-10 animate-fade-in">
+    return (
+      <AnimatePresence mode="wait">
+        {gameState === 'idle' && (
+          <motion.div key="idle" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="text-center space-y-8 relative z-10">
             <div className="flex justify-center">
               <div className="w-20 h-20 rounded-2xl bg-gradient-primary flex items-center justify-center shadow-primary floating">
                 <BookOpen className="w-10 h-10 text-white" />
@@ -175,42 +181,24 @@ export function HomePage() {
             <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto text-pretty">
               Uji pemahaman Anda tentang konsep-konsep fundamental dalam dunia bisnis. Siap untuk memulai?
             </p>
-            <Button
-              size="lg"
-              onClick={handleStartQuiz}
-              className="btn-gradient px-10 py-6 text-xl font-semibold hover:-translate-y-0.5 transition-all duration-200"
-            >
+            <Button size="lg" onClick={handleStartQuiz} className="btn-gradient px-10 py-6 text-xl font-semibold hover:-translate-y-0.5 transition-all duration-200">
               <Sparkles className="mr-2 h-5 w-5" />
               Mulai Kuis
             </Button>
-          </div>
-        );
-      case 'playing':
-      case 'reviewing': {
-        const currentQuestion = questions[currentIndex];
-        if (!currentQuestion) {
-            return (
-                <div className="text-center">
-                    <p>Soal tidak ditemukan. Silakan coba lagi.</p>
-                    <Button onClick={handleRetry}>Mulai Ulang</Button>
-                </div>
-            );
-        }
-        return (
-          <div className="w-full max-w-2xl flex flex-col items-center space-y-8">
+          </motion.div>
+        )}
+        {(gameState === 'playing' || gameState === 'reviewing') && (
+          <motion.div key="playing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="w-full max-w-2xl 2xl:max-w-4xl flex flex-col items-center space-y-8">
             <ProgressBar current={currentIndex + 1} total={totalQuestions} />
-            <AnimatePresence mode="wait">
-              <QuizCard
-                key={currentQuestion.id}
-                question={currentQuestion}
-                questionNumber={currentIndex + 1}
-                totalQuestions={totalQuestions}
-                selectedOption={selectedAnswers[currentIndex] || null}
-                onSelectOption={handleSelectOption}
-                isReviewMode={gameState === 'reviewing'}
-                explanation={getMockExplanation(currentQuestion.difficulty)}
-              />
-            </AnimatePresence>
+            <QuizCard
+              question={questions[currentIndex]}
+              questionNumber={currentIndex + 1}
+              totalQuestions={totalQuestions}
+              selectedOption={selectedAnswers[currentIndex] || null}
+              onSelectOption={handleSelectOption}
+              isReviewMode={gameState === 'reviewing'}
+              explanation={getMockExplanation(questions[currentIndex]?.difficulty)}
+            />
             <div className="flex justify-between w-full pt-4">
               <Button variant="outline" onClick={handlePrev} disabled={currentIndex === 0}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
@@ -236,37 +224,37 @@ export function HomePage() {
                 </Button>
               )}
             </div>
-          </div>
-        );
-      }
-      case 'finished':
-        if (!lastResult) return null;
-        return (
-          <QuizSummary
-            score={lastResult.score}
-            correctCount={lastResult.correctCount}
-            wrongCount={lastResult.wrongCount}
-            totalQuestions={lastResult.totalQuestions}
-            onRetry={handleRetry}
-            onReview={handleReview}
-          />
-        );
-    }
+          </motion.div>
+        )}
+        {gameState === 'finished' && lastResult && (
+          <motion.div key="finished" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <QuizSummary
+              score={lastResult.score}
+              correctCount={lastResult.correctCount}
+              wrongCount={lastResult.wrongCount}
+              totalQuestions={lastResult.totalQuestions}
+              onRetry={handleRetry}
+              onReview={handleReview}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    );
   };
   return (
     <AppLayout container={false}>
       <div className="min-h-screen flex flex-col bg-background text-foreground overflow-hidden relative">
         <div className="absolute top-4 right-4 z-50 flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => setIsHistoryOpen(true)}>
+            <Button variant="ghost" size="icon" onClick={() => setIsHistoryOpen(true)} aria-label="Buka Riwayat">
                 <History className="h-5 w-5" />
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => setIsSettingsOpen(true)}>
+            <Button variant="ghost" size="icon" onClick={() => setIsSettingsOpen(true)} aria-label="Buka Pengaturan">
                 <Settings className="h-5 w-5" />
             </Button>
             <ThemeToggle className="static" />
         </div>
         <div className="absolute inset-0 bg-gradient-rainbow opacity-5 dark:opacity-10 pointer-events-none" />
-        <main className="flex-1 flex flex-col items-center justify-center">
+        <main role="main" aria-label="Quiz Interface" className="flex-1 flex flex-col items-center justify-center">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
                 <div className="py-8 md:py-10 lg:py-12 flex justify-center">
                     {renderContent()}
@@ -274,7 +262,7 @@ export function HomePage() {
             </div>
         </main>
         <footer className="text-center p-4 text-sm text-muted-foreground/80">
-          <p>Built with ❤️ at Cloudflare</p>
+          <p>Built with ��️ at Cloudflare</p>
         </footer>
         <Toaster richColors closeButton />
         <SettingsSheet
