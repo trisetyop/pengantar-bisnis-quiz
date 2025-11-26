@@ -4,7 +4,7 @@
  */
  {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "kuis-bisnis-tjrsjx-rl0bmymjawazkw",
+	"name": "pengantar-bisnis",
 	"main": "worker/index.ts",
 	"compatibility_date": "2025-04-24",
 	"assets": {
