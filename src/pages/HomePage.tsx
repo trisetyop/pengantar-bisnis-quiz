@@ -17,7 +17,8 @@ import { HistoryList } from '@/components/quiz/HistoryList';
 import * as db from '@/lib/indexedDB';
 import type { Question, QuizProgress, QuizResult } from '@shared/types';
 type GameState = 'idle' | 'playing' | 'reviewing' | 'finished';
-const debouncedSaveProgress = db.debounce(db.setProgress, 500);
+// Use a slightly faster debounce for a more responsive feel while still preventing DB spam.
+const debouncedSaveProgress = db.debounce(db.setProgress, 300);
 export function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [gameState, setGameState] = useState<GameState>('idle');
@@ -77,6 +78,7 @@ export function HomePage() {
     const newAnswers = { ...selectedAnswers, [currentIndex]: option };
     setSelectedAnswers(newAnswers);
     const progress: QuizProgress = { id: 'current', currentIndex, selectedAnswers: newAnswers, startTime };
+    // Debounced save is still good practice here to handle rapid changes without blocking the UI thread.
     debouncedSaveProgress(progress);
   };
   const handleNext = () => {
@@ -86,7 +88,7 @@ export function HomePage() {
   };
   const handlePrev = () => {
     if (currentIndex > 0) {
-      setCurrentIndex(prev => prev - 1);
+      setCurrentIndex(prev => prev + 1);
     }
   };
   const handleSubmit = async () => {
@@ -262,7 +264,7 @@ export function HomePage() {
             </div>
         </main>
         <footer className="text-center p-4 text-sm text-muted-foreground/80">
-          <p>Built with ��️ at Cloudflare</p>
+          <p>Built with ❤️ at Cloudflare</p>
         </footer>
         <Toaster richColors closeButton />
         <SettingsSheet
