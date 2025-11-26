@@ -1,19 +1,23 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Loader2, BookOpen, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Loader2, BookOpen, Sparkles, Settings, History } from 'lucide-react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Toaster, toast } from '@/components/ui/sonner';
-import { quizQuestions } from '@/data/quizQuestions';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { quizQuestions as allQuizQuestions } from '@/data/quizQuestions';
 import { ProgressBar } from '@/components/quiz/ProgressBar';
 import { QuizCard } from '@/components/quiz/QuizCard';
 import { QuizSummary } from '@/components/quiz/QuizSummary';
+import { SettingsSheet } from '@/components/quiz/SettingsSheet';
+import { HistoryList } from '@/components/quiz/HistoryList';
 import * as db from '@/lib/indexedDB';
 import type { Question, QuizProgress, QuizResult } from '@shared/types';
 type GameState = 'idle' | 'playing' | 'reviewing' | 'finished';
+const debouncedSaveProgress = db.debounce(db.setProgress, 500);
 export function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [gameState, setGameState] = useState<GameState>('idle');
@@ -21,9 +25,19 @@ export function HomePage() {
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, string>>({});
   const [startTime, setStartTime] = useState<number>(0);
   const [lastResult, setLastResult] = useState<QuizResult | null>(null);
-  const questions: Question[] = useMemo(() => quizQuestions, []);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [historyRefreshTrigger, setHistoryRefreshTrigger] = useState(0);
+  const [questionCount, setQuestionCount] = useState<string>(() => localStorage.getItem('questionCount') || 'all');
+  const questions: Question[] = useMemo(() => {
+    const shuffled = [...allQuizQuestions].sort(() => 0.5 - Math.random());
+    if (questionCount === 'all') return shuffled;
+    return shuffled.slice(0, Number(questionCount));
+  }, [questionCount]);
   const totalQuestions = questions.length;
-  const debouncedSaveProgress = useCallback(db.debounce(db.setProgress, 500), []);
+  useEffect(() => {
+    localStorage.setItem('questionCount', questionCount);
+  }, [questionCount]);
   useEffect(() => {
     const loadProgress = async () => {
       try {
@@ -92,6 +106,7 @@ export function HomePage() {
       await db.saveResult(result);
       await db.clearProgress();
       toast.success('Hasil kuis berhasil disimpan!');
+      setHistoryRefreshTrigger(Date.now());
     } catch (error) {
       console.error("Failed to save result or clear progress", error);
       toast.error('Gagal menyimpan hasil kuis.');
@@ -118,6 +133,18 @@ export function HomePage() {
   }, { enableOnFormTags: true }, [gameState, currentIndex, questions]);
   useHotkeys('arrowright', handleNext, { enableOnFormTags: true }, [currentIndex, totalQuestions]);
   useHotkeys('arrowleft', handlePrev, { enableOnFormTags: true }, [currentIndex]);
+  const getMockExplanation = (difficulty: string) => {
+    switch (difficulty) {
+      case 'Easy':
+        return 'Ini adalah konsep dasar dalam pengantar bisnis yang penting untuk dipahami sebagai fondasi.';
+      case 'Medium':
+        return 'Pertanyaan ini menguji pemahaman tentang penerapan konsep bisnis dalam skenario yang lebih spesifik.';
+      case 'Hard':
+        return 'Jawaban ini memerlukan analisis mendalam dan menghubungkan beberapa konsep bisnis yang kompleks.';
+      default:
+        return 'Setiap pilihan jawaban memiliki nuansa tersendiri yang perlu dipertimbangkan dengan cermat.';
+    }
+  };
   const renderContent = () => {
     if (isLoading) {
       return (
@@ -159,8 +186,16 @@ export function HomePage() {
           </div>
         );
       case 'playing':
-      case 'reviewing':
+      case 'reviewing': {
         const currentQuestion = questions[currentIndex];
+        if (!currentQuestion) {
+            return (
+                <div className="text-center">
+                    <p>Soal tidak ditemukan. Silakan coba lagi.</p>
+                    <Button onClick={handleRetry}>Mulai Ulang</Button>
+                </div>
+            );
+        }
         return (
           <div className="w-full max-w-2xl flex flex-col items-center space-y-8">
             <ProgressBar current={currentIndex + 1} total={totalQuestions} />
@@ -173,6 +208,7 @@ export function HomePage() {
                 selectedOption={selectedAnswers[currentIndex] || null}
                 onSelectOption={handleSelectOption}
                 isReviewMode={gameState === 'reviewing'}
+                explanation={getMockExplanation(currentQuestion.difficulty)}
               />
             </AnimatePresence>
             <div className="flex justify-between w-full pt-4">
@@ -202,6 +238,7 @@ export function HomePage() {
             </div>
           </div>
         );
+      }
       case 'finished':
         if (!lastResult) return null;
         return (
@@ -219,7 +256,15 @@ export function HomePage() {
   return (
     <AppLayout container={false}>
       <div className="min-h-screen flex flex-col bg-background text-foreground overflow-hidden relative">
-        <ThemeToggle />
+        <div className="absolute top-4 right-4 z-50 flex items-center gap-2">
+            <Button variant="ghost" size="icon" onClick={() => setIsHistoryOpen(true)}>
+                <History className="h-5 w-5" />
+            </Button>
+            <Button variant="ghost" size="icon" onClick={() => setIsSettingsOpen(true)}>
+                <Settings className="h-5 w-5" />
+            </Button>
+            <ThemeToggle className="static" />
+        </div>
         <div className="absolute inset-0 bg-gradient-rainbow opacity-5 dark:opacity-10 pointer-events-none" />
         <main className="flex-1 flex flex-col items-center justify-center">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
@@ -232,6 +277,24 @@ export function HomePage() {
           <p>Built with ❤️ at Cloudflare</p>
         </footer>
         <Toaster richColors closeButton />
+        <SettingsSheet
+          isOpen={isSettingsOpen}
+          onClose={() => setIsSettingsOpen(false)}
+          questionCount={questionCount}
+          setQuestionCount={setQuestionCount}
+          onDataImported={() => setHistoryRefreshTrigger(Date.now())}
+        />
+        <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
+            <SheetContent className="w-full sm:max-w-lg">
+                <SheetHeader>
+                    <SheetTitle>Riwayat Kuis</SheetTitle>
+                    <SheetDescription>Lihat hasil kuis Anda sebelumnya.</SheetDescription>
+                </SheetHeader>
+                <div className="py-4">
+                    <HistoryList refreshTrigger={historyRefreshTrigger} />
+                </div>
+            </SheetContent>
+        </Sheet>
       </div>
     </AppLayout>
   );

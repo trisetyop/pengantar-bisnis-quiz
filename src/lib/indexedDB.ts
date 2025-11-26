@@ -83,6 +83,16 @@ export async function listResults(): Promise<QuizResult[]> {
     request.onerror = () => reject(request.error);
   });
 }
+export async function deleteResult(id: number): Promise<void> {
+  const database = await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(RESULTS_STORE, 'readwrite');
+    const store = transaction.objectStore(RESULTS_STORE);
+    const request = store.delete(id);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+}
 export async function clearResults(): Promise<void> {
   const database = await openDB();
   return new Promise((resolve, reject) => {

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { cn } from '@/lib/utils';
 import type { Question } from '@shared/types';
 interface QuizCardProps {
@@ -12,11 +13,12 @@ interface QuizCardProps {
   selectedOption: string | null;
   onSelectOption: (option: string) => void;
   isReviewMode: boolean;
+  explanation?: string;
 }
 const difficultyColorMap = {
-  Easy: 'bg-green-100 text-green-800 border-green-200',
-  Medium: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-  Hard: 'bg-red-100 text-red-800 border-red-200',
+  Easy: 'bg-green-100 text-green-800 border-green-200 dark:bg-green-900/50 dark:text-green-300 dark:border-green-800',
+  Medium: 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-900/50 dark:text-yellow-300 dark:border-yellow-800',
+  Hard: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-900/50 dark:text-red-300 dark:border-red-800',
 };
 export function QuizCard({
   question,
@@ -25,6 +27,7 @@ export function QuizCard({
   selectedOption,
   onSelectOption,
   isReviewMode,
+  explanation,
 }: QuizCardProps) {
   return (
     <motion.div
@@ -62,8 +65,8 @@ export function QuizCard({
                   className={cn(
                     'h-auto min-h-[56px] w-full justify-start p-4 text-left whitespace-normal transition-all duration-200 text-base',
                     isReviewMode && 'cursor-default',
-                    isCorrect && 'bg-green-100 border-green-500 text-green-900 hover:bg-green-200',
-                    isIncorrect && 'bg-red-100 border-red-500 text-red-900 hover:bg-red-200',
+                    isCorrect && 'bg-green-100 border-green-500 text-green-900 hover:bg-green-200 dark:bg-green-900/50 dark:border-green-700 dark:text-green-200 dark:hover:bg-green-900/60',
+                    isIncorrect && 'bg-red-100 border-red-500 text-red-900 hover:bg-red-200 dark:bg-red-900/50 dark:border-red-700 dark:text-red-200 dark:hover:bg-red-900/60',
                     !isSelected && !isReviewMode && 'hover:bg-accent hover:text-accent-foreground'
                   )}
                   onClick={() => !isReviewMode && onSelectOption(option)}
@@ -75,6 +78,18 @@ export function QuizCard({
               );
             })}
           </div>
+          {isReviewMode && explanation && (
+            <div className="mt-6">
+              <Accordion type="single" collapsible className="w-full">
+                <AccordionItem value="explanation">
+                  <AccordionTrigger className="text-lg font-semibold">Penjelasan</AccordionTrigger>
+                  <AccordionContent className="text-base text-muted-foreground pt-2">
+                    {explanation}
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </div>
+          )}
         </CardContent>
       </Card>
     </motion.div>
