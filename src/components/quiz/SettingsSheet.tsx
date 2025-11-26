@@ -43,7 +43,7 @@ const quizResultSchema = z.object({
   wrongCount: z.number(),
   totalQuestions: z.number(),
   duration: z.number(),
-  answers: z.record(z.string()),
+  answers: z.record(z.string(), z.string()),
 });
 const resultsSchema = z.array(quizResultSchema);
 export function SettingsSheet({
@@ -109,12 +109,19 @@ export function SettingsSheet({
         const text = e.target?.result;
         if (typeof text !== 'string') throw new Error('File content is not readable');
         const jsonData = JSON.parse(text);
-        const results = resultsSchema.parse(jsonData);
-        await Promise.all(results.map(result => {
-            const { id, ...resultData } = result;
-            return db.saveResult(resultData);
-        }));
-        toast.success(`${results.length} hasil berhasil diimpor.`);
+        const parsedResults = resultsSchema.parse(jsonData);
+        const resultsToSave: Omit<QuizResult, 'id'>[] = parsedResults.map(result => {
+          const { id, ...resultData } = result;
+          const numericAnswers: Record<number, string> = {};
+          for (const key in resultData.answers) {
+            if (Object.prototype.hasOwnProperty.call(resultData.answers, key)) {
+              numericAnswers[Number(key)] = resultData.answers[key];
+            }
+          }
+          return { ...resultData, answers: numericAnswers };
+        });
+        await Promise.all(resultsToSave.map(result => db.saveResult(result)));
+        toast.success(`${resultsToSave.length} hasil berhasil diimpor.`);
         onDataImported();
       } catch (error) {
         toast.error('Gagal mengimpor file.', {
